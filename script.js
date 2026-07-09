@@ -368,23 +368,36 @@ function initContactForm() {
       Sending Message...
     `;
 
-    // Simulate mock API submission
-    setTimeout(() => {
-      // Success response styling
-      statusBanner.className = 'form-status success';
-      statusBanner.textContent = 'Thank you! Your message has been sent successfully. I will get back to you shortly.';
-      statusBanner.style.display = 'block';
-
-      // Clear fields
-      form.reset();
-      
-      // Reset button
-      submitBtn.disabled = false;
-      submitBtn.innerHTML = originalBtnHTML;
-      
-      // Scroll banner into view
-      statusBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }, 1500);
+    // Real API submission to Web3Forms
+    const formData = new FormData(form);
+    
+    fetch('https://api.web3forms.com/submit', {
+      method: 'POST',
+      body: formData
+    })
+      .then(async (response) => {
+        const json = await response.json();
+        if (response.status === 200) {
+          statusBanner.className = 'form-status success';
+          statusBanner.textContent = 'Thank you! Your message has been sent successfully. I will get back to you shortly.';
+          form.reset();
+        } else {
+          console.error(json);
+          statusBanner.className = 'form-status error';
+          statusBanner.textContent = json.message || 'Something went wrong. Please try again later.';
+        }
+      })
+      .catch((error) => {
+        console.error(error);
+        statusBanner.className = 'form-status error';
+        statusBanner.textContent = 'Something went wrong. Please check your network connection and try again.';
+      })
+      .finally(() => {
+        statusBanner.style.display = 'block';
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnHTML;
+        statusBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
   });
 
   function showError(input) {

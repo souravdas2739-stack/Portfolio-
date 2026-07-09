@@ -805,29 +805,33 @@
         <!-- Contact Form Card -->
         <div class="contact-form-panel glass-panel reveal">
           <form class="contact-form" id="contact-form" novalidate>
+            <!-- Web3Forms Access Key and Botcheck -->
+            <input type="hidden" name="access_key" value="2ae52aaf-8808-479a-906f-80bed1c06d3e">
+            <input type="checkbox" name="botcheck" class="hidden" style="display: none;">
+
             <div class="form-status" id="form-status" role="alert"></div>
 
             <div class="form-group">
               <label for="form-name">Full Name</label>
-              <input type="text" id="form-name" class="form-control" placeholder="John Doe" required>
+              <input type="text" id="form-name" name="name" class="form-control" placeholder="John Doe" required>
               <span class="form-error-msg">Please enter your name.</span>
             </div>
 
             <div class="form-group">
               <label for="form-email">Email Address</label>
-              <input type="email" id="form-email" class="form-control" placeholder="john@example.com" required>
+              <input type="email" id="form-email" name="email" class="form-control" placeholder="john@example.com" required>
               <span class="form-error-msg">Please enter a valid email address.</span>
             </div>
 
             <div class="form-group">
               <label for="form-subject">Subject</label>
-              <input type="text" id="form-subject" class="form-control" placeholder="Project Inquiries / Hiring" required>
+              <input type="text" id="form-subject" name="subject" class="form-control" placeholder="Project Inquiries / Hiring" required>
               <span class="form-error-msg">Please specify a subject.</span>
             </div>
 
             <div class="form-group">
               <label for="form-message">Message</label>
-              <textarea id="form-message" class="form-control" placeholder="How can I help you grow your business?" required></textarea>
+              <textarea id="form-message" name="message" class="form-control" placeholder="How can I help you grow your business?" required></textarea>
               <span class="form-error-msg">Please write a message.</span>
             </div>
 
