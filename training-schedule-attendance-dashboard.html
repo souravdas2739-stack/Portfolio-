@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Training schedule and attendance tracker</title>
+<meta name="claude:search" content="An interactive dashboard of instructor-led training sessions: schedule, enrolments, attendance and no-show rates, with filters by month, course and delivery. It shows sample data only. Charts and a sortable session list, similar to an LMS session report or learning operations tracker.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<style>
+:root{--bg:#f3f6f7;--surface:#fff;--ink:#14232b;--muted:#5b6c75;--line:#d8e0e4;--teal:#0f766e;--amber:#a86a00;--coral:#c2410c;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d191e;--surface:#14252c;--ink:#e5eef1;--muted:#93a7b0;--line:#26393f;--teal:#2dd4bf;--amber:#fbbf24;--coral:#fb923c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d191e;--surface:#14252c;--ink:#e5eef1;--muted:#93a7b0;--line:#26393f;--teal:#2dd4bf;--amber:#fbbf24;--coral:#fb923c;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Public Sans',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:15px;line-height:1.5}
+main{max-width:1060px;margin:0 auto;padding:28px 18px 48px}
+h1{font-size:1.7rem;line-height:1.2;margin:0 0 6px;letter-spacing:-.01em}
+.lead{color:var(--muted);margin:0 0 14px;max-width:70ch}
+.note{border-left:3px solid var(--amber);padding:6px 12px;margin:0 0 22px;font-size:.88rem;color:var(--muted)}
+.filters{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+label{display:flex;flex-direction:column;font-size:.8rem;color:var(--muted);gap:3px}
+select,input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-width:150px}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:26px}
+.kpi{padding:14px 14px 14px 0}
+.kpi b{display:block;font-size:1.9rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:.82rem;color:var(--muted)}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:22px;margin-bottom:28px}
+.charts h2,.tablewrap h2{font-size:1rem;margin:0 0 8px}
+.cv{position:relative;height:260px}
+.tablewrap{overflow-x:auto}
+.scroll{max-height:430px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:.88rem}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:0;background:var(--surface);font-weight:600;color:var(--muted)}
+td.n{font-variant-numeric:tabular-nums}
+.bar{display:inline-block;width:90px;height:8px;background:var(--line);border-radius:4px;vertical-align:middle;margin-right:8px;overflow:hidden}
+.bar i{display:block;height:100%}
+.up{color:var(--muted)}
+footer{margin-top:22px;color:var(--muted);font-size:.82rem;max-width:75ch}
+</style>
+</head>
+<body>
+<main>
+<h1>Training schedule and attendance tracker</h1>
+<p class="lead">One view of what is scheduled, who enrolled and who showed up, built the way an LMS session report is used to run instructor-led training.</p>
+<p class="note">Sample data. Every course, instructor and number here was generated for this portfolio piece. No real learners, clients or employer records are shown.</p>
+
+<div class="filters">
+<label>Month<select id="fm"></select></label>
+<label>Course<select id="fc"></select></label>
+<label>Delivery<select id="fd"><option value="">All</option><option>Virtual</option><option>In person</option></select></label>
+<label>Search<input id="fs" type="search" placeholder="Course or instructor"></label>
+</div>
+
+<section class="kpis" id="kpis" aria-label="Key figures"></section>
+
+<section class="charts">
+<div><h2>Enrolled vs attended by month</h2><div class="cv"><canvas id="c1" role="img" aria-label="Bar chart of enrolled and attended learners by month"></canvas></div></div>
+<div><h2>Attendance rate by course</h2><div class="cv"><canvas id="c2" role="img" aria-label="Bar chart of attendance rate by course"></canvas></div></div>
+</section>
+
+<section class="tablewrap">
+<h2>Sessions</h2>
+<div class="scroll"><table><thead><tr><th>Date</th><th>Course</th><th>Instructor</th><th>Delivery</th><th>Enrolled / seats</th><th>Attendance</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+
+<footer>Attendance rate = attended ÷ enrolled for sessions already held. Seat fill = enrolled ÷ seats. Upcoming sessions count toward the schedule but not toward attendance.</footer>
+</main>
+<script>
+(function(){
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+var r=rng(11),TODAY=new Date(2026,11,8);
+var courses=[['New hire orientation',20],['Product fundamentals',16],['Compliance essentials',25],['Advanced reporting',12],['Customer onboarding',15],['Train the trainer',10],['Platform admin basics',14],['Safety and quality',18]];
+var people=['A. Menon','R. Iyer','S. Kapoor','D. Fernandes','L. Rao','M. Khan'];
+var MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+var S=[];
+for(var i=0;i<72;i++){
+ var d=new Date(2026,9,5+Math.floor(i*1.7)),c=courses[Math.floor(r()*courses.length)];
+ var en=Math.round(c[1]*(0.62+r()*0.38)),past=d<=TODAY;
+ S.push({d:d,course:c[0],cap:c[1],who:people[Math.floor(r()*people.length)],mode:r()<.55?'Virtual':'In person',en:en,at:past?Math.round(en*(0.7+r()*0.27)):null});
+}
+var $=function(i){return document.getElementById(i)};
+function key(d){return d.getFullYear()*100+d.getMonth()}
+function lab(k){return MN[k%100]+' '+Math.floor(k/100)}
+var mk=[],seen={};S.forEach(function(s){var k=key(s.d);if(!seen[k]){seen[k]=1;mk.push(k)}});
+$('fm').innerHTML='<option value="">All months</option>'+mk.map(function(k){return '<option value="'+k+'">'+lab(k)+'</option>'}).join('');
+$('fc').innerHTML='<option value="">All courses</option>'+courses.map(function(c){return '<option>'+c[0]+'</option>'}).join('');
+function col(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+var ch1,ch2;
+function filt(){
+ var m=$('fm').value,c=$('fc').value,d=$('fd').value,q=$('fs').value.toLowerCase();
+ return S.filter(function(s){return(!m||key(s.d)==m)&&(!c||s.course==c)&&(!d||s.mode==d)&&(!q||(s.course+' '+s.who).toLowerCase().indexOf(q)>-1)});
+}
+function render(){
+ var F=filt(),H=F.filter(function(s){return s.at!==null}),U=F.filter(function(s){return s.at===null});
+ var en=0,at=0,cap=0;H.forEach(function(s){en+=s.en;at+=s.at;cap+=s.cap});
+ var p=function(a,b){return b?Math.round(a/b*100)+'%':'–'};
+ $('kpis').innerHTML=[[H.length,'Sessions held'],[en,'Learners enrolled'],[p(at,en),'Attendance rate'],[p(en-at,en),'No-show rate'],[p(en,cap),'Seat fill'],[U.length,'Sessions upcoming']].map(function(k){return '<div class="kpi"><b>'+k[0]+'</b><span>'+k[1]+'</span></div>'}).join('');
+ var byM={};H.forEach(function(s){var k=key(s.d);byM[k]=byM[k]||[0,0];byM[k][0]+=s.en;byM[k][1]+=s.at});
+ var ks=Object.keys(byM).sort();
+ var byC={};H.forEach(function(s){byC[s.course]=byC[s.course]||[0,0];byC[s.course][0]+=s.en;byC[s.course][1]+=s.at});
+ var cs=Object.keys(byC).map(function(k){return[k,Math.round(byC[k][1]/byC[k][0]*100)]}).sort(function(a,b){return b[1]-a[1]});
+ var ink=col('--muted'),line=col('--line');
+ if(ch1)ch1.destroy();if(ch2)ch2.destroy();
+ var base={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:ink,boxWidth:12}}},scales:{x:{ticks:{color:ink},grid:{color:line}},y:{ticks:{color:ink},grid:{color:line},beginAtZero:true}}};
+ ch1=new Chart($('c1'),{type:'bar',data:{labels:ks.map(function(k){return lab(+k)}),datasets:[{label:'Enrolled',data:ks.map(function(k){return byM[k][0]}),backgroundColor:col('--line')},{label:'Attended',data:ks.map(function(k){return byM[k][1]}),backgroundColor:col('--teal')}]},options:base});
+ var o2=JSON.parse(JSON.stringify(base));o2.indexAxis='y';o2.plugins.legend.display=false;o2.scales.x.max=100;o2.scales.x.beginAtZero=true;o2.scales.y.beginAtZero=false;o2.scales.x.ticks.color=ink;o2.scales.y.ticks.color=ink;o2.scales.x.grid.color=line;o2.scales.y.grid.color=line;
+ ch2=new Chart($('c2'),{type:'bar',data:{labels:cs.map(function(x){return x[0]}),datasets:[{data:cs.map(function(x){return x[1]}),backgroundColor:cs.map(function(x){return x[1]>=85?col('--teal'):x[1]>=78?col('--amber'):col('--coral')})}]},options:o2});
+ F.sort(function(a,b){return b.d-a.d});
+ $('rows').innerHTML=F.length?F.map(function(s){
+  var ds=s.d.getDate()+' '+MN[s.d.getMonth()]+' '+s.d.getFullYear(),a;
+  if(s.at===null)a='<span class="up">Upcoming</span>';
+  else{var v=Math.round(s.at/s.en*100),c=v>=85?'--teal':v>=78?'--amber':'--coral';a='<span class="bar"><i style="width:'+v+'%;background:var('+c+')"></i></span>'+v+'%'}
+  return '<tr><td class="n">'+ds+'</td><td>'+s.course+'</td><td>'+s.who+'</td><td>'+s.mode+'</td><td class="n">'+s.en+' / '+s.cap+'</td><td class="n">'+a+'</td></tr>';
+ }).join(''):'<tr><td colspan="6">No sessions match these filters. Clear a filter to see more.</td></tr>';
+}
+['fm','fc','fd'].forEach(function(i){$(i).addEventListener('change',render)});
+$('fs').addEventListener('input',render);
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',render);
+render();
+})();
+</script>
+</body>
+</html>
